@@ -69,6 +69,7 @@ def find_violations(code: str) -> list[str]:
             problems.append(
                 f"line {node.lineno}: '.mro' is not allowed"
             )
+
         elif isinstance(node, ast.ExceptHandler):
             if node.type is None:
                 problems.append(

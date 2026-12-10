@@ -15,6 +15,7 @@ from agent_smith.utils import (
 class Sandbox:
     def __init__(self) -> None:
         self.answer = None
+        
         self.namespace: dict = {
             "__builtins__": builtins_safe(),
             "final_answer": self.final_answer,
@@ -27,6 +28,7 @@ class Sandbox:
 
     def run(self, code: str) -> str:
         """ """
+        self.namespace["final_answer"] = self.final_answer
         try:
             problems = find_violations(code)
         except SyntaxError as e:
@@ -58,3 +60,4 @@ def main() -> None:
         print(sandbox.run(code), end="")
         if sandbox.answer is not None:
             print(sandbox.answer)
+            sandbox.answer = None
