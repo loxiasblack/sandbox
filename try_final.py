@@ -3,11 +3,11 @@ from agent_smith.sandbox import Sandbox
 sandbox = Sandbox()
 
 code = """
+import math
 try:
-    final_answer("x")
-except Exception:
     pass
-final_answer("y")
+except (ValueError, math.Error):
+    pass
 """
 
 

@@ -38,9 +38,10 @@ def safe_open(file, mode="r", *args, **kwargs):
     if not isinstance(file, str):
         raise PermissionError("open() only accepts a path string in the sandbox")
     if not is_path_allowed(file):
+        allowed = ", ".join(ALLOWED_DIRECTORIES)
         raise PermissionError(
             f"Access to '{file}' is not allowed. "
-            f"Allowed folders: {", ".join(ALLOWED_DIRECTORIES)}"
+            f"Allowed folders: {allowed}"
         )
     return real_open(file, mode, *args, **kwargs)
 
@@ -81,7 +82,7 @@ def find_violations(code: str) -> list[str]:
                 )
             if isinstance(node.type, ast.Tuple):
                 for elts in node.type.elts:
-                    if elts.id == "BaseException":
+                    if isinstance(elts, ast.Name) and elts.id == "BaseException":
                         problems.append(
                         f"line {node.lineno} BaseExpetion not allowed to catch errors"
                         )

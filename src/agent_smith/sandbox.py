@@ -28,6 +28,7 @@ class Sandbox:
 
     def run(self, code: str) -> str:
         """ """
+        self.answer = None
         self.namespace["final_answer"] = self.final_answer
         try:
             problems = find_violations(code)
@@ -60,4 +61,3 @@ def main() -> None:
         print(sandbox.run(code), end="")
         if sandbox.answer is not None:
             print(sandbox.answer)
-            sandbox.answer = None
