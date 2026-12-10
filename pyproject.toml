@@ -7,7 +7,9 @@ authors = [
     { name = "ilias", email = "iliaschokairi@gmail.com" }
 ]
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "mypy>=2.4.1",
+]
 
 [project.scripts]
 sandbox = "agent_smith.sandbox:main"
