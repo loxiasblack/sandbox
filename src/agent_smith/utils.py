@@ -56,7 +56,7 @@ def find_violations(code: str) -> list[str]:
                 f"(names starting with '_' are blocked)"
             )
         elif isinstance(node, ast.Name) and node.id.startswith("__"):
-            problems(
+            problems.append(
                 f"line {node.lineno}: use of '{node.id}' is not allowed"
             )
         elif isinstance(node, ast.ImportFrom):
@@ -65,7 +65,26 @@ def find_violations(code: str) -> list[str]:
                     problems.append(
                         f"line {node.lineno}: importing '{alias.name}' is not allowed"
                     )
-    
+        elif isinstance(node, ast.Attribute) and node.attr == "mro":
+            problems.append(
+                f"line {node.lineno}: '.mro' is not allowed"
+            )
+        elif isinstance(node, ast.ExceptHandler):
+            if node.type is None:
+                problems.append(
+                    f"line {node.lineno}: bare 'except:' is not allowed, use 'except Exception:'"
+                )
+            if isinstance(node.type, ast.Name) and node.type.id == "BaseException":
+                problems.append(
+                    f"line {node.lineno} BaseException not allowed to catch error"
+                )
+            if isinstance(node.type, ast.Tuple):
+                for elts in node.type.elts:
+                    if elts.id == "BaseException":
+                        problems.append(
+                        f"line {node.lineno} BaseExpetion not allowed to catch errors"
+                        )
+
     return problems
 
 
@@ -134,3 +153,7 @@ def safe_import(
         raise ImportError(f"Import of '{name}' is not allowed in the sandbox")
     
     return real_import(name, globals, locals, fromlist, level)
+
+
+class FinalAnswerSignal(BaseException):
+    pass

@@ -3,16 +3,27 @@ import contextlib
 import traceback
 
 
-from agent_smith.utils import builtins_safe, find_violations
-
+from agent_smith.utils import (
+    builtins_safe,
+    find_violations,
+    FinalAnswerSignal
+)
 
     
 
 
 class Sandbox:
     def __init__(self) -> None:
+        self.answer = None
+        self.namespace: dict = {
+            "__builtins__": builtins_safe(),
+            "final_answer": self.final_answer,
+        }
 
-        self.namespace: dict = {"__builtins__": builtins_safe()}
+    def final_answer(self, value: str) -> None:
+        if self.answer is None:
+            self.answer = value
+        raise FinalAnswerSignal("Nothing for now!")
 
     def run(self, code: str) -> str:
         """ """
@@ -27,9 +38,12 @@ class Sandbox:
         with contextlib.redirect_stdout(buffer):
             try:
                 exec(code, self.namespace)
+            except FinalAnswerSignal:
+                pass
             except Exception:
                 return buffer.getvalue() + traceback.format_exc()
         return buffer.getvalue()
+
 
 def main() -> None:
     sandbox = Sandbox()
@@ -42,3 +56,5 @@ def main() -> None:
         if code.strip() == "exit":
             break
         print(sandbox.run(code), end="")
+        if sandbox.answer is not None:
+            print(sandbox.answer)

@@ -2,23 +2,14 @@ from agent_smith.sandbox import Sandbox
 
 sandbox = Sandbox()
 
-code_1 = """
+code = """
 try:
-    final_answer("survived except Exception")
+    final_answer("x")
 except Exception:
-    print("swallowed!")
-"""
-
-code_2 = """
-try:
-    final_answer("survived bare except")
-except:
     pass
-print("code kept running")
+final_answer("y")
 """
 
-for code in (code_1, code_2):
-    result = sandbox.run(code)
-    print("output:", repr(result.output))
-    print("answer:", repr(result.final_answer))
-    print("---")
+
+print("output: ", repr(sandbox.run(code)))
+print("answer:", repr(sandbox.answer))
