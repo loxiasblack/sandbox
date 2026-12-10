@@ -78,13 +78,13 @@ def find_violations(code: str) -> list[str]:
                 )
             if isinstance(node.type, ast.Name) and node.type.id == "BaseException":
                 problems.append(
-                    f"line {node.lineno} BaseException not allowed to catch error"
+                    f"line {node.lineno}: BaseException not allowed to catch error"
                 )
             if isinstance(node.type, ast.Tuple):
                 for elts in node.type.elts:
                     if isinstance(elts, ast.Name) and elts.id == "BaseException":
                         problems.append(
-                        f"line {node.lineno} BaseExpetion not allowed to catch errors"
+                        f"line {node.lineno}: BaseException not allowed to catch errors"
                         )
 
     return problems
