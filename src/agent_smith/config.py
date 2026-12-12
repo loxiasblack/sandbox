@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-
+from pydantic import BaseModel, Field
+from typing import List
 
 class SandboxConfig(BaseModel):
     """Sandbox configuration for student solutions.
@@ -22,3 +22,11 @@ class SandboxConfig(BaseModel):
     ])
     max_execution_time_seconds: int = 30
     max_memory_mb: int = 512
+
+
+def load_config(path: str) -> SandboxConfig:
+
+    with open(path, "r") as f:
+        data = f.read()
+
+    return SandboxConfig.model_validate_json(data)

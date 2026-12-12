@@ -5,45 +5,35 @@ from typing import Any
 import ast
 import os
 
+from agent_smith.config import SandboxConfig
+
 real_import = builtins.__import__
 real_open = builtins.open
 
-ALLOWED_IMPORTS = [
-    "math", "math.*",
-    "collections", "collections.*",
-    "itertools", "re", "json",
-    "typing", "typing.*",
-    "functools", "operator",
-    "heapq", "bisect", "copy",
-    "string", "random",
-    "datetime", "datetime.*",
-    "array", "cmath",
-]
+class FinalAnswerSignal(BaseException):
+    pass
 
 
-ALLOWED_DIRECTORIES = [
-    "/testbed", "/tmp/agent"
-]
 
-
-def is_path_allowed(path: str) -> bool:
+def is_path_allowed(path: str, allowed_directories: list[str]) -> bool:
     real_path = os.path.realpath(path)
-    for directory in ALLOWED_DIRECTORIES:
+    for directory in allowed_directories:
         allowed = os.path.realpath(directory)
         if os.path.commonpath([real_path, allowed]) == allowed:
             return True
     return False
 
-def safe_open(file, mode="r", *args, **kwargs):
-    if not isinstance(file, str):
-        raise PermissionError("open() only accepts a path string in the sandbox")
-    if not is_path_allowed(file):
-        allowed = ", ".join(ALLOWED_DIRECTORIES)
-        raise PermissionError(
-            f"Access to '{file}' is not allowed. "
-            f"Allowed folders: {allowed}"
-        )
-    return real_open(file, mode, *args, **kwargs)
+
+def is_allowed(name: str, allowed_imports: list[str]) -> bool:
+    for rule in allowed_imports:
+        if rule.endswith(".*"):
+            base = rule[:-2]
+            if name.startswith(base + '.'):
+                return True
+        elif name == rule:
+            return True
+    
+    return False
 
 
 def find_violations(code: str) -> list[str]:
@@ -91,10 +81,10 @@ def find_violations(code: str) -> list[str]:
 
 
 BLOCKED_BUILTINS = [
-    "eval", "exec", "compile",      # run code from a string, which bypasses the inspection
-    "input", "breakpoint", "help",  # would freeze, waiting for a human
-    "exit", "quit",                 # would kill the sandbox
-    "globals", "locals", "vars",    # expose the namespace dictionaries
+    "eval", "exec", "compile",      
+    "input", "breakpoint", "help",  
+    "exit", "quit",                 
+    "globals", "locals", "vars",    
 ]
 
 
@@ -115,10 +105,36 @@ def safe_delattr(obj, name):
     return delattr(obj, name)
 
 
-def builtins_safe() -> dict:
+def builtins_safe(config: SandboxConfig) -> dict:
     safe = dict(vars(builtins))
     for name in BLOCKED_BUILTINS:
         safe.pop(name, None)
+
+    def safe_open(file, mode="r", *args, **kwargs):
+        if not isinstance(file, str):
+            raise PermissionError("open() only accepts a path string in the sandbox")
+        if not is_path_allowed(file):
+            allowed = ", ".join(config.allowed_directories)
+            raise PermissionError(
+                f"Access to '{file}' is not allowed. "
+                f"Allowed folders: {allowed}"
+            )
+        return real_open(file, mode, *args, **kwargs)
+    
+    def safe_import(
+        name: str,
+        globals,
+        locals,
+        fromlist,
+        level,
+        ) -> Any:
+        if level != 0:
+            raise ImportError("Relative imports are not allowed in the sandbox")
+        if not is_allowed(name, config.authorized_imports):
+            raise ImportError(f"Import of '{name}' is not allowed in the sandbox")
+    
+        return real_import(name, globals, locals, fromlist, level)
+
     
     safe["__import__"] = safe_import
     safe["getattr"] = get_attr_safe
@@ -130,32 +146,6 @@ def builtins_safe() -> dict:
 
 
 
-def is_allowed(name: str) -> bool:
-    for rule in ALLOWED_IMPORTS:
-        if rule.endswith(".*"):
-            base = rule[:-2]
-            if name.startswith(base + '.'):
-                return True
-        elif name == rule:
-            return True
-    
-    return False
 
 
-def safe_import(
-    name: str,
-    globals,
-    locals,
-    fromlist,
-    level,
-    ) -> Any:
-    if level != 0:
-        raise ImportError("Relative imports are not allowed in the sandbox")
-    if not is_allowed(name):
-        raise ImportError(f"Import of '{name}' is not allowed in the sandbox")
-    
-    return real_import(name, globals, locals, fromlist, level)
 
-
-class FinalAnswerSignal(BaseException):
-    pass
