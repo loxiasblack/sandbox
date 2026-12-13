@@ -7,7 +7,22 @@ import traceback
 
 import resource
 
+
+import socket
+
+class BlockedSocket(socket.socket):
+    def __init__(self, *args, **kwargs):
+        raise PermissionError("Network access is disabled in the sandbox")
+
 def worker(conn, config: SandboxConfig):
+
+    def blocked(*args, **kwargs) -> None:
+        raise PermissionError("Network access is disabled in the sandbox")
+    
+    socket.socket = BlockedSocket
+    socket.create_connection = blocked
+    socket.getaddrinfo = blocked
+
     limit = config.max_memory_mb * 1024 * 1024
     resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
     namespace = {"__builtins__": builtins_safe(config)}

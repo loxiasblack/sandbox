@@ -14,6 +14,7 @@ from agent_smith.config import (
     load_config
 )
 
+
 class Sandbox:
     def __init__(self, config : SandboxConfig | None = None) -> None:
         self.config = config if config else SandboxConfig()
@@ -42,6 +43,8 @@ class Sandbox:
                 output, self.answer = self.conn.recv()
                 return output
         except (BrokenPipeError, EOFError):
+            self.process.join()
+            self._start_worker()
             return "The sandbox process crashed and was restarted; all variables were lost.\n"
         self.process.kill()
         self.process.join()
