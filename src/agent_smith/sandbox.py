@@ -25,7 +25,7 @@ class Sandbox:
         self.answer = None
         
         self.conn, child_conn = multiprocessing.Pipe()
-        self.process = multiprocessing.Process(target=worker, args=(child_conn, self.config))
+        self.process = multiprocessing.Process(target=worker, args=(child_conn, self.config), daemon=True)
         self.process.start()
 
     def run(self, code: str) -> str:
@@ -40,6 +40,10 @@ class Sandbox:
         self.conn.send(code)
         output, self.answer = self.conn.recv()
         return output
+    
+    def close(self) -> str:
+        self.conn.send(None)
+        self.process.join()
 
 def main() -> None:
 
@@ -72,8 +76,10 @@ def main() -> None:
             code = input("Sandbox>>> ")
         except EOFError:
             print()
+            sandbox.close()
             break
         if code.strip() == "exit":
+            sandbox.close()
             break
         print(sandbox.run(code), end="")
         if sandbox.answer is not None:
