@@ -1,5 +1,4 @@
 import argparse
-import json
 import sys
 
 from pydantic import ValidationError
@@ -20,7 +19,6 @@ class Sandbox:
         self.config = config if config else SandboxConfig()
         self.answer = None
         
-        self.conn, child_conn = multiprocessing.Pipe()
 
         self._start_worker()
 
@@ -38,15 +36,18 @@ class Sandbox:
             return f"SyntaxError on line {e.lineno}: {e.msg}\n"
         if problems:
             return "Code rejected by the sandbox:\n" + "\n".join(problems) + "\n"
-        self.conn.send(code)
-        if self.conn.poll(self.config.max_execution_time_seconds):
-            output, self.answer = self.conn.recv()
-            return output
+        try:
+            self.conn.send(code)
+            if self.conn.poll(self.config.max_execution_time_seconds):
+                output, self.answer = self.conn.recv()
+                return output
+        except (BrokenPipeError, EOFError):
+            return "The sandbox process crashed and was restarted; all variables were lost.\n"
         self.process.kill()
         self.process.join()
         self._start_worker()
         return f"Execution timed out after {self.config.max_execution_time_seconds} s; the sandbox was restarted and all variables were lost.\n"
-
+    
     def close(self) -> None:
         self.conn.send(None)
         self.process.join()
