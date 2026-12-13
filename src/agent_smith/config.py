@@ -20,7 +20,7 @@ class SandboxConfig(BaseModel):
     allowed_directories: List[str] = Field(default_factory=lambda: [
     "/testbed", "/tmp/agent"
     ])
-    max_execution_time_seconds: int = 3
+    max_execution_time_seconds: int = 30
     max_memory_mb: int = 512
 
 
