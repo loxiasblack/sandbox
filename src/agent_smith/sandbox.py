@@ -1,16 +1,12 @@
-import io
-import contextlib
-import traceback
 import argparse
 import json
 import sys
+
 from pydantic import ValidationError
+
 import multiprocessing
-from agent_smith.utils import (
-    builtins_safe,
-    find_violations,
-    FinalAnswerSignal
-)
+
+from agent_smith.utils import find_violations
 
 from agent_smith.worker import worker
 
@@ -25,6 +21,11 @@ class Sandbox:
         self.answer = None
         
         self.conn, child_conn = multiprocessing.Pipe()
+
+        self._start_worker()
+
+    def _start_worker(self) -> None:
+        self.conn, child_conn = multiprocessing.Pipe()
         self.process = multiprocessing.Process(target=worker, args=(child_conn, self.config), daemon=True)
         self.process.start()
 
@@ -38,10 +39,15 @@ class Sandbox:
         if problems:
             return "Code rejected by the sandbox:\n" + "\n".join(problems) + "\n"
         self.conn.send(code)
-        output, self.answer = self.conn.recv()
-        return output
-    
-    def close(self) -> str:
+        if self.conn.poll(self.config.max_execution_time_seconds):
+            output, self.answer = self.conn.recv()
+            return output
+        self.process.kill()
+        self.process.join()
+        self._start_worker()
+        return f"Execution timed out after {self.config.max_execution_time_seconds} s; the sandbox was restarted and all variables were lost.\n"
+
+    def close(self) -> None:
         self.conn.send(None)
         self.process.join()
 
@@ -62,10 +68,7 @@ def main() -> None:
         except OSError:
             print("error: file can't be read",file=sys.stderr)
             sys.exit(2)
-        except json.JSONDecodeError:
-            print("error: Invalid json file", file=sys.stderr)
-            sys.exit(2)
-        except ValidationError:
+        except ValidationError as e:
             print(f"error: Invalid config file {args.config}':\n{e}", file=sys.stderr)
             sys.exit(2)
 

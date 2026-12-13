@@ -5,7 +5,11 @@ import io
 import contextlib
 import traceback
 
+import resource
+
 def worker(conn, config: SandboxConfig):
+    limit = config.max_memory_mb * 1024 * 1024
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
     namespace = {"__builtins__": builtins_safe(config)}
 
     answer = None
