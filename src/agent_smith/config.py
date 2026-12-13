@@ -16,7 +16,6 @@ class SandboxConfig(BaseModel):
     "string", "random",
     "datetime", "datetime.*",
     "array", "cmath",
-    "urllib", "urllib.*",
     ])
     allowed_directories: List[str] = Field(default_factory=lambda: [
     "/testbed", "/tmp/agent"
