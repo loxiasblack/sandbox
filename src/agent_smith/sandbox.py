@@ -5,14 +5,15 @@ import argparse
 import json
 import sys
 from pydantic import ValidationError
-
+import multiprocessing
 from agent_smith.utils import (
     builtins_safe,
     find_violations,
     FinalAnswerSignal
 )
 
-    
+from agent_smith.worker import worker
+
 from agent_smith.config import (
     SandboxConfig,
     load_config
@@ -23,37 +24,22 @@ class Sandbox:
         self.config = config if config else SandboxConfig()
         self.answer = None
         
-        self.namespace: dict = {
-            "__builtins__": builtins_safe(self.config),
-            "final_answer": self.final_answer,
-        }
-
-    def final_answer(self, value: str) -> None:
-        if self.answer is None:
-            self.answer = value
-        raise FinalAnswerSignal("Nothing for now!")
+        self.conn, child_conn = multiprocessing.Pipe()
+        self.process = multiprocessing.Process(target=worker, args=(child_conn, self.config))
+        self.process.start()
 
     def run(self, code: str) -> str:
         """ """
         self.answer = None
-        self.namespace["final_answer"] = self.final_answer
         try:
             problems = find_violations(code)
         except SyntaxError as e:
             return f"SyntaxError on line {e.lineno}: {e.msg}\n"
         if problems:
             return "Code rejected by the sandbox:\n" + "\n".join(problems) + "\n"
-
-        buffer = io.StringIO()
-        with contextlib.redirect_stdout(buffer):
-            try:
-                exec(code, self.namespace)
-            except FinalAnswerSignal:
-                pass
-            except Exception:
-                return buffer.getvalue() + traceback.format_exc()
-        return buffer.getvalue()
-
+        self.conn.send(code)
+        output, self.answer = self.conn.recv()
+        return output
 
 def main() -> None:
 

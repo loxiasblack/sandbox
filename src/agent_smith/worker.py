@@ -1,10 +1,12 @@
-from src.agent_smith.config import SandboxConfig
-from src.agent_smith.utils import (builtins_safe, FinalAnswerSignal)
+from agent_smith.config import SandboxConfig
+from agent_smith.utils import (builtins_safe, FinalAnswerSignal)
 
+import io
+import contextlib
+import traceback
 
 def worker(conn, config: SandboxConfig):
-
-    namespace = {"__builtins__": builtins_safe()}
+    namespace = {"__builtins__": builtins_safe(config)}
 
     answer = None
     
@@ -17,12 +19,19 @@ def worker(conn, config: SandboxConfig):
         raise FinalAnswerSignal()
     
     while True:
+        buffer = io.StringIO()
         answer = None
+        namespace['final_answer'] = final_answer
         code = conn.recv()
         if code is None:
             break
 
         try:
-            exec(code, namespace)
+            with contextlib.redirect_stdout(buffer):
+                exec(code, namespace)
+        except FinalAnswerSignal:
+            pass
         except Exception as e:
-            
+            buffer.write(traceback.format_exc())
+        
+        conn.send((buffer.getvalue(), answer))
